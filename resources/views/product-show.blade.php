@@ -211,41 +211,88 @@
         $hasDiscount = !is_null($product->discount_price) && $product->discount_price < $product->price;
         $finalPrice = $hasDiscount ? $product->discount_price : $product->price;
 
-        $resolveImageUrl = function (?string $path): ?string {
-            if (!$path) {
+        $availableImageFiles = [];
+        $imagesDir = public_path('images');
+        if (is_dir($imagesDir)) {
+            foreach (scandir($imagesDir) as $entry) {
+                if ($entry === '.' || $entry === '..' || $entry === 'logo.png') {
+                    continue;
+                }
+                $full = $imagesDir . DIRECTORY_SEPARATOR . $entry;
+                if (is_file($full)) {
+                    $availableImageFiles[$entry] = 'images/' . $entry;
+                    $availableImageFiles[strtolower($entry)] = 'images/' . $entry;
+                }
+            }
+        }
+
+        $resolveImageUrl = function (?string $path, ?string $categoryName = null) use ($availableImageFiles): ?string {
+            $findInPublicImages = function (string $target) use ($availableImageFiles): ?string {
+                $base = basename($target);
+                if ($base === '') {
+                    return null;
+                }
+                if (isset($availableImageFiles[$base])) {
+                    return asset($availableImageFiles[$base]);
+                }
+                if (isset($availableImageFiles[strtolower($base)])) {
+                    return asset($availableImageFiles[strtolower($base)]);
+                }
+                $stem = pathinfo($base, PATHINFO_FILENAME);
+                foreach (['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'] as $ext) {
+                    $candidate = $stem . '.' . $ext;
+                    if (isset($availableImageFiles[$candidate])) {
+                        return asset($availableImageFiles[$candidate]);
+                    }
+                }
                 return null;
-            }
-            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-                return $path;
-            }
-            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
-            $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+            };
 
-            $candidates = [
-                $cleanPath,
-                'images/' . $cleanPath,
-                'images/' . $withoutProductsPrefix,
-                'images/products/' . $withoutProductsPrefix,
-                'storage/' . $cleanPath,
-                'storage/products/' . $withoutProductsPrefix,
-            ];
-
-            foreach ($candidates as $rel) {
-                if (file_exists(public_path($rel))) {
-                    return asset($rel);
+            if ($path) {
+                if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                    return $path;
+                }
+                $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+                if (file_exists(public_path($cleanPath))) {
+                    return asset($cleanPath);
+                }
+                if (file_exists(public_path('storage/' . $cleanPath))) {
+                    return asset('storage/' . $cleanPath);
+                }
+                $matched = $findInPublicImages($cleanPath);
+                if ($matched) {
+                    return $matched;
                 }
             }
 
-            return asset('images/' . $cleanPath);
+            $catLower = strtolower((string) $categoryName);
+            if (str_contains($catLower, 'laptop')) {
+                return $findInPublicImages('laptop.jpg');
+            }
+            if (str_contains($catLower, 'audio') || str_contains($catLower, 'earbud')) {
+                return $findInPublicImages('earbuds.jpg');
+            }
+            if (str_contains($catLower, 'ram') || str_contains($catLower, 'memory') || str_contains($catLower, 'part')) {
+                return $findInPublicImages('ram.jpg');
+            }
+
+            foreach (['laptop.jpg', 'ram.jpg', 'earbuds.jpg'] as $fallbackName) {
+                $fb = $findInPublicImages($fallbackName);
+                if ($fb) {
+                    return $fb;
+                }
+            }
+
+            return null;
         };
 
-        $mainImageSrc = $resolveImageUrl($product->image);
+        $mainImageSrc = $resolveImageUrl($product->image, $product->category?->name);
 
         $rawGallery = is_array($product->gallery_images ?? null) ? $product->gallery_images : [];
         $galleryThumbnails = [];
 
         foreach ($rawGallery as $gPath) {
-            $gUrl = $resolveImageUrl(is_string($gPath) ? $gPath : null);
+            $gUrl = $resolveImageUrl(is_string($gPath) ? $gPath : null, $product->category?->name);
             if ($gUrl && !in_array($gUrl, $galleryThumbnails, true)) {
                 $galleryThumbnails[] = $gUrl;
             }
