@@ -347,21 +347,28 @@ class AdminController extends Controller
         return redirect()->route('admin.index')->with('success', "Promo code '{$code}' deleted.");
     }
 
-    private function storeProductImage(UploadedFile $file): string
+    private function storeProductImage(UploadedFile $file): ?string
     {
         if (!$file->isValid()) {
-            return '';
+            return null;
         }
 
-        $dir = public_path('images/products');
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
+        $realPath = $file->getRealPath();
+        if (!$realPath || !is_readable($realPath)) {
+            return null;
         }
 
-        $fileName = time() . '_' . Str::random(8) . '.' . strtolower($file->getClientOriginalExtension());
-        $file->move($dir, $fileName);
+        $contents = @file_get_contents($realPath);
+        if ($contents === false || $contents === '') {
+            return null;
+        }
 
-        return 'images/products/' . $fileName;
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+        if (!str_starts_with($mime, 'image/')) {
+            $mime = 'image/jpeg';
+        }
+
+        return 'data:' . $mime . ';base64,' . base64_encode($contents);
     }
 
     private function storeGalleryImages(Request $request): array
@@ -375,7 +382,10 @@ class AdminController extends Controller
 
         foreach ($files as $file) {
             if ($file && $file->isValid()) {
-                $paths[] = $this->storeProductImage($file);
+                $stored = $this->storeProductImage($file);
+                if ($stored !== null) {
+                    $paths[] = $stored;
+                }
             }
         }
 

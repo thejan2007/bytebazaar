@@ -56,7 +56,6 @@
             overflow-x: hidden;
         }
 
-        /* Live Animated Background Keyframes */
         @keyframes orbFloatA {
             0%, 100% {
                 transform: translate3d(0, 0, 0) scale(1);
@@ -211,103 +210,61 @@
         $hasDiscount = !is_null($product->discount_price) && $product->discount_price < $product->price;
         $finalPrice = $hasDiscount ? $product->discount_price : $product->price;
 
-        $availableImageFiles = [];
-        $imagesDir = public_path('images');
-        if (is_dir($imagesDir)) {
-            foreach (scandir($imagesDir) as $entry) {
-                if ($entry === '.' || $entry === '..' || $entry === 'logo.png') {
-                    continue;
-                }
-                $full = $imagesDir . DIRECTORY_SEPARATOR . $entry;
-                if (is_file($full)) {
-                    $availableImageFiles[$entry] = 'images/' . $entry;
-                    $availableImageFiles[strtolower($entry)] = 'images/' . $entry;
-                }
-            }
-        }
-
-        $resolveImageUrl = function (?string $path, ?string $categoryName = null) use ($availableImageFiles): ?string {
-            $findInPublicImages = function (string $target) use ($availableImageFiles): ?string {
-                $base = basename($target);
-                if ($base === '') {
-                    return null;
-                }
-                if (isset($availableImageFiles[$base])) {
-                    return asset($availableImageFiles[$base]);
-                }
-                if (isset($availableImageFiles[strtolower($base)])) {
-                    return asset($availableImageFiles[strtolower($base)]);
-                }
-                $stem = pathinfo($base, PATHINFO_FILENAME);
-                foreach (['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'] as $ext) {
-                    $candidate = $stem . '.' . $ext;
-                    if (isset($availableImageFiles[$candidate])) {
-                        return asset($availableImageFiles[$candidate]);
-                    }
-                }
+        $resolveImageUrl = function (?string $path): ?string {
+            if (!$path) {
                 return null;
-            };
-
-            if ($path) {
-                if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-                    return $path;
-                }
-                $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
-                if (file_exists(public_path($cleanPath))) {
-                    return asset($cleanPath);
-                }
-                if (file_exists(public_path('storage/' . $cleanPath))) {
-                    return asset('storage/' . $cleanPath);
-                }
-                $matched = $findInPublicImages($cleanPath);
-                if ($matched) {
-                    return $matched;
-                }
+            }
+            $trimmed = trim($path);
+            if ($trimmed === '') {
+                return null;
+            }
+            if (
+                str_starts_with($trimmed, 'data:image/') ||
+                str_starts_with($trimmed, 'http://') ||
+                str_starts_with($trimmed, 'https://')
+            ) {
+                return $trimmed;
             }
 
-            $catLower = strtolower((string) $categoryName);
-            if (str_contains($catLower, 'laptop')) {
-                return $findInPublicImages('laptop.jpg');
-            }
-            if (str_contains($catLower, 'audio') || str_contains($catLower, 'earbud')) {
-                return $findInPublicImages('earbuds.jpg');
-            }
-            if (str_contains($catLower, 'ram') || str_contains($catLower, 'memory') || str_contains($catLower, 'part')) {
-                return $findInPublicImages('ram.jpg');
-            }
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $trimmed), '/');
+            $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
 
-            foreach (['laptop.jpg', 'ram.jpg', 'earbuds.jpg'] as $fallbackName) {
-                $fb = $findInPublicImages($fallbackName);
-                if ($fb) {
-                    return $fb;
+            $candidates = [
+                $cleanPath,
+                'images/' . $cleanPath,
+                'images/' . $withoutProductsPrefix,
+                'images/products/' . $withoutProductsPrefix,
+                'storage/' . $cleanPath,
+                'storage/products/' . $withoutProductsPrefix,
+            ];
+
+            foreach ($candidates as $rel) {
+                if (file_exists(public_path($rel))) {
+                    return asset($rel);
                 }
             }
 
             return null;
         };
 
-        $mainImageSrc = $resolveImageUrl($product->image, $product->category?->name);
+        $mainImageSrc = $resolveImageUrl($product->image);
 
         $rawGallery = is_array($product->gallery_images ?? null) ? $product->gallery_images : [];
         $galleryThumbnails = [];
 
+        if ($mainImageSrc) {
+            $galleryThumbnails[] = $mainImageSrc;
+        }
+
         foreach ($rawGallery as $gPath) {
-            $gUrl = $resolveImageUrl(is_string($gPath) ? $gPath : null, $product->category?->name);
+            $gUrl = $resolveImageUrl(is_string($gPath) ? $gPath : null);
             if ($gUrl && !in_array($gUrl, $galleryThumbnails, true)) {
                 $galleryThumbnails[] = $gUrl;
             }
         }
 
-        if ($mainImageSrc && empty($galleryThumbnails)) {
-            $galleryThumbnails[] = $mainImageSrc;
-        }
-
-        while (count($galleryThumbnails) < 4 && $mainImageSrc) {
-            $galleryThumbnails[] = $mainImageSrc;
-        }
-
         $galleryThumbnails = array_slice($galleryThumbnails, 0, 4);
-        $initialHeroSrc = $galleryThumbnails[0] ?? $mainImageSrc;
+        $initialHeroSrc = $galleryThumbnails[0] ?? null;
     @endphp
 
     <header class="border-b bb-surface/90 backdrop-blur sticky top-0 z-30">
@@ -357,7 +314,7 @@
         @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {{-- Left: Product Main Image + 4 Gallery Thumbnail Boxes --}}
+            {{-- Left: Product Main Image + Gallery Thumbnails --}}
             <div class="lg:col-span-6 rounded-2xl bb-card p-5 md:p-6">
                 <div id="main-image-stage" class="rounded-xl overflow-hidden bg-black/50 border border-white/10 aspect-[4/3] relative flex items-center justify-center">
                     @if ($initialHeroSrc)
@@ -370,12 +327,12 @@
                             <span class="block text-xs uppercase tracking-widest bb-accent-soft-text font-semibold">
                                 {{ $product->category?->name ?? 'ByteBazaar' }}
                             </span>
-                            <span class="block text-xs text-slate-500 mt-1">No Image Available</span>
+                            <span class="block text-xs text-slate-500 mt-1">Image Not Found</span>
                         </div>
                     @endif
                 </div>
 
-                @if (!empty($galleryThumbnails))
+                @if (count($galleryThumbnails) > 1)
                     <div class="mt-4 grid grid-cols-4 gap-3" id="product-thumbnails">
                         @foreach ($galleryThumbnails as $idx => $thumbSrc)
                             <button type="button"
@@ -476,7 +433,6 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
-                            {{-- Highlighted Direct Buy Now --}}
                             <form method="POST" action="{{ route('buy.direct', $product->slug) }}" class="flex-1 min-w-[160px]">
                                 @csrf
                                 <input type="hidden" name="quantity" id="direct-buy-qty" value="1">
@@ -486,7 +442,6 @@
                                 </button>
                             </form>
 
-                            {{-- Add to Cart --}}
                             <form method="POST" action="{{ route('cart.add', $product->slug) }}" class="flex-1 min-w-[160px]">
                                 @csrf
                                 <input type="hidden" name="quantity" id="add-cart-qty" value="1">
@@ -532,7 +487,6 @@
 
             applyTheme(localStorage.getItem(storageKey) || 'crimson');
 
-            // 4 Gallery Thumbnail Switcher
             const imageStage = document.getElementById('main-image-stage');
             const mainImg = document.getElementById('main-product-image');
             const thumbBtns = document.querySelectorAll('.gallery-thumb-btn');
@@ -552,7 +506,6 @@
                 });
             }
 
-            // Interactive Hover Zoom on Main Image
             if (imageStage && mainImg) {
                 imageStage.addEventListener('mousemove', (e) => {
                     const rect = imageStage.getBoundingClientRect();
@@ -568,7 +521,6 @@
                 });
             }
 
-            // Sync Quantity across Buy Now & Add to Cart forms
             const qtyInput = document.getElementById('product-qty');
             const directQtyInput = document.getElementById('direct-buy-qty');
             const cartQtyInput = document.getElementById('add-cart-qty');
