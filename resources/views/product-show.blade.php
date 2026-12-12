@@ -197,7 +197,6 @@
 </head>
 <body class="min-h-screen antialiased flex flex-col relative">
 
-    {{-- Live Animated Showcase Background --}}
     <div class="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">
         <div class="prod-orb-a w-[520px] h-[520px] rounded-full -top-28 -left-24 absolute blur-3xl"></div>
         <div class="prod-orb-b w-[560px] h-[560px] rounded-full bottom-[-140px] right-[-120px] absolute blur-3xl"></div>
@@ -314,7 +313,6 @@
         @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {{-- Left: Product Main Image + Gallery Thumbnails --}}
             <div class="lg:col-span-6 rounded-2xl bb-card p-5 md:p-6">
                 <div id="main-image-stage" class="rounded-xl overflow-hidden bg-black/50 border border-white/10 aspect-[4/3] relative flex items-center justify-center">
                     @if ($initialHeroSrc)
@@ -350,7 +348,6 @@
                 @endif
             </div>
 
-            {{-- Right: Product Details, Specs & Purchase Actions --}}
             <div class="lg:col-span-6 rounded-2xl bb-card p-6 md:p-8 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span class="px-3 py-1 rounded-full font-semibold bb-pill">

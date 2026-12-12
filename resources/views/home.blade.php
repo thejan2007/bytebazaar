@@ -477,7 +477,6 @@
     </header>
 
     <main class="flex-1 relative z-10">
-        {{-- Live Toast / Flash Banner --}}
         <div id="live-toast-banner" class="hidden max-w-7xl mx-auto px-4 pt-5">
             <div id="live-toast-box" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm text-emerald-200 flex items-center justify-between gap-4">
                 <span id="live-toast-text"></span>
@@ -506,7 +505,6 @@
         </div>
         @endif
 
-        {{-- Auto-Rotating Image Hero Banner + Live Search Form --}}
         <section class="max-w-7xl mx-auto px-4 pt-8 pb-6">
             <div id="hero-carousel" class="rounded-2xl border bb-surface p-7 sm:p-9 md:p-12 relative overflow-hidden min-h-[380px] flex flex-col justify-between">
                 @foreach ($bannerSlides as $idx => $slide)
@@ -607,7 +605,6 @@
             </div>
         </section>
 
-        {{-- Categories Filter Strip --}}
         <section class="max-w-7xl mx-auto px-4 py-3">
             <h2 class="text-xs font-extrabold uppercase tracking-widest text-slate-400 mb-3">Shop by Category</h2>
             <div class="flex flex-wrap gap-2.5">
@@ -630,7 +627,6 @@
             </div>
         </section>
 
-        {{-- Shop by Top Brands Strip --}}
         @if ($brands->isNotEmpty())
         <section class="max-w-7xl mx-auto px-4 pt-3 pb-2">
             <div class="rounded-2xl border bb-surface px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -651,7 +647,6 @@
         </section>
         @endif
 
-        {{-- Hot Deals & Special Offers Strip --}}
         @if ($dealProducts->isNotEmpty())
         <section class="max-w-7xl mx-auto px-4 pt-5 pb-2">
             <div class="rounded-2xl border bb-surface p-5 md:p-6">
@@ -705,7 +700,6 @@
         </section>
         @endif
 
-        {{-- Products Grid + Smart Filters, Sort & Stock Controls --}}
         <section class="max-w-7xl mx-auto px-4 py-8">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
@@ -740,7 +734,6 @@
                 </div>
             </div>
 
-            {{-- Smart Price Range Filter Bar --}}
             <div class="rounded-2xl border bb-surface px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <span class="font-extrabold uppercase tracking-wider text-slate-400">Price Filter (LKR):</span>
@@ -794,7 +787,6 @@
                     data-name="{{ \Illuminate\Support\Str::lower($product->name) }}"
                     data-search="{{ $searchBlob }}">
                     <div>
-                        {{-- Product Image + Wishlist Button --}}
                         <div class="mb-4 rounded-xl overflow-hidden bg-black/45 border border-white/10 aspect-[4/3] flex items-center justify-center relative">
                             @if ($cardImgSrc)
                             <a href="{{ route('product.show', $product->slug) }}" class="w-full h-full block">
@@ -921,7 +913,6 @@
             @endif
         </section>
 
-        {{-- Why Buy From ByteBazaar (Trust & Warranty Strip) --}}
         <section class="max-w-7xl mx-auto px-4 py-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="rounded-2xl border bb-card p-5">
@@ -955,7 +946,6 @@
             </div>
         </section>
 
-        {{-- Verified Buyer Reviews Section --}}
         <section class="max-w-7xl mx-auto px-4 py-8">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
                 <div>
@@ -992,7 +982,6 @@
         </section>
     </main>
 
-    {{-- Saved Wishlist Modal --}}
     <div id="wishlist-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm px-4">
         <div class="w-full max-w-lg rounded-2xl border bb-card p-6 relative shadow-2xl max-h-[85vh] flex flex-col">
             <div class="flex items-center justify-between pb-3 border-b border-white/10">
@@ -1065,7 +1054,6 @@
         </div>
     </div>
 
-    {{-- Buyer Sign In & Register Modal --}}
     <div id="signin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm px-4">
         <div class="w-full max-w-md rounded-2xl border bb-card p-6 md:p-7 relative shadow-2xl">
             <div class="flex items-center justify-between mb-4">
@@ -1165,7 +1153,6 @@
         </div>
     </div>
 
-    {{-- Floating WhatsApp Support Button --}}
     <a href="https://wa.me/94750280510?text={{ urlencode('Hi ByteBazaar, I need help choosing tech gear.') }}"
         target="_blank" rel="noopener"
         aria-label="Chat with Tech Advisor on WhatsApp"
@@ -1176,7 +1163,6 @@
         <span>Ask Tech Advisor</span>
     </a>
 
-    {{-- Professional Footer with Social Icons --}}
     <footer class="border-t bb-surface/95 backdrop-blur mt-12 relative z-10">
         <div class="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
             <div class="md:col-span-2">
