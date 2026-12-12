@@ -75,7 +75,6 @@
             overflow-x: hidden;
         }
 
-        /* Top Center Breathing Spotlight Behind UI */
         body::before {
             content: "";
             position: fixed;
@@ -91,7 +90,6 @@
             animation: spotBreathe 8s ease-in-out infinite;
         }
 
-        /* Subtle Slow Horizontal Scanlines */
         body::after {
             content: "";
             position: fixed;
@@ -114,7 +112,6 @@
             border-color: var(--border-soft);
         }
 
-        /* Crisp Kapila Penna Card Style */
         .bb-card {
             position: relative;
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, transparent 42%), var(--bg-card);
@@ -131,7 +128,6 @@
                 0 14px 28px -10px var(--edge-glow);
         }
 
-        /* Sharp Corner Accent Brackets */
         .bb-frame {
             position: relative;
         }
@@ -169,7 +165,6 @@
             opacity: 1;
         }
 
-        /* Subtle Live Rim Pulse */
         @keyframes rimPulse {
             0%, 100% {
                 box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 0 0 0 var(--edge-glow);
@@ -210,6 +205,40 @@
     </style>
 </head>
 <body class="min-h-screen antialiased">
+
+    @php
+        $resolveAdminImage = function (?string $path): ?string {
+            if (!$path) {
+                return null;
+            }
+            if (
+                str_starts_with($path, 'data:image/') ||
+                str_starts_with($path, 'http://') ||
+                str_starts_with($path, 'https://')
+            ) {
+                return $path;
+            }
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+            $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+
+            $candidates = [
+                $cleanPath,
+                'images/' . $cleanPath,
+                'images/' . $withoutProductsPrefix,
+                'images/products/' . $withoutProductsPrefix,
+                'storage/' . $cleanPath,
+                'storage/products/' . $withoutProductsPrefix,
+            ];
+
+            foreach ($candidates as $rel) {
+                if (file_exists(public_path($rel))) {
+                    return asset($rel);
+                }
+            }
+
+            return null;
+        };
+    @endphp
 
     <header class="border-b bb-surface/95 backdrop-blur sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
@@ -516,11 +545,14 @@
 
                 <div class="space-y-4">
                     @forelse ($products as $product)
+                        @php
+                            $adminImgSrc = $resolveAdminImage($product->image);
+                        @endphp
                         <div class="rounded-2xl bb-card bb-frame p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="flex items-center gap-4">
                                 <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/50 border border-white/10 shrink-0 flex items-center justify-center">
-                                    @if ($product->image && file_exists(public_path('storage/' . $product->image)))
-                                        <img src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
+                                    @if ($adminImgSrc)
+                                        <img src="{{ $adminImgSrc }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
                                     @else
                                         <span class="text-[10px] text-slate-500">No Img</span>
                                     @endif
