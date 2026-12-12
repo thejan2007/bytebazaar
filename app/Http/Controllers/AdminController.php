@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -85,11 +86,9 @@ class AdminController extends Controller
             'is_active' => ['nullable'],
         ]);
 
-        $imagePath = null;
+        $imageValue = null;
         if ($request->hasFile('image')) {
-            $fileName = time() . '_' . Str::random(8) . '.' . $request->file('image')->getClientOriginalExtension();
-            $request->file('image')->move(public_path('images/products'), $fileName);
-            $imagePath = 'images/products/' . $fileName;
+            $imageValue = $this->storeProductImage($request->file('image'));
         }
 
         $galleryPaths = $this->storeGalleryImages($request);
@@ -103,7 +102,7 @@ class AdminController extends Controller
             'brand' => $validated['brand'] ?? null,
             'description' => $validated['description'],
             'specs' => !empty($specs) ? $specs : null,
-            'image' => $imagePath,
+            'image' => $imageValue,
             'gallery_images' => !empty($galleryPaths) ? $galleryPaths : null,
             'price' => $validated['price'],
             'discount_price' => $validated['discount_price'] ?? null,
@@ -156,22 +155,16 @@ class AdminController extends Controller
             'is_active' => ['nullable'],
         ]);
 
-        $imagePath = $product->image;
+        $imageValue = $product->image;
         if ($request->hasFile('image')) {
-            if ($imagePath && str_starts_with($imagePath, 'images/products/') && file_exists(public_path($imagePath))) {
-                @unlink(public_path($imagePath));
-            }
-            $fileName = time() . '_' . Str::random(8) . '.' . $request->file('image')->getClientOriginalExtension();
-            $request->file('image')->move(public_path('images/products'), $fileName);
-            $imagePath = 'images/products/' . $fileName;
+            $this->deleteStoredImage($imageValue);
+            $imageValue = $this->storeProductImage($request->file('image'));
         }
 
         $galleryPaths = is_array($product->gallery_images) ? $product->gallery_images : [];
         if ($request->hasFile('gallery_images')) {
             foreach ($galleryPaths as $oldPath) {
-                if ($oldPath && Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                }
+                $this->deleteStoredImage(is_string($oldPath) ? $oldPath : null);
             }
             $galleryPaths = $this->storeGalleryImages($request);
         }
@@ -184,7 +177,7 @@ class AdminController extends Controller
             'brand' => $validated['brand'] ?? null,
             'description' => $validated['description'],
             'specs' => !empty($specs) ? $specs : null,
-            'image' => $imagePath,
+            'image' => $imageValue,
             'gallery_images' => !empty($galleryPaths) ? $galleryPaths : null,
             'price' => $validated['price'],
             'discount_price' => $validated['discount_price'] ?? null,
@@ -200,15 +193,11 @@ class AdminController extends Controller
     {
         $product = Product::findOrFail($id);
 
-        if ($product->image && Storage::disk('public')->exists($product->image)) {
-            Storage::disk('public')->delete($product->image);
-        }
+        $this->deleteStoredImage($product->image);
 
         if (is_array($product->gallery_images)) {
             foreach ($product->gallery_images as $gPath) {
-                if ($gPath && Storage::disk('public')->exists($gPath)) {
-                    Storage::disk('public')->delete($gPath);
-                }
+                $this->deleteStoredImage(is_string($gPath) ? $gPath : null);
             }
         }
 
@@ -358,6 +347,23 @@ class AdminController extends Controller
         return redirect()->route('admin.index')->with('success', "Promo code '{$code}' deleted.");
     }
 
+    private function storeProductImage(UploadedFile $file): string
+    {
+        if (!$file->isValid()) {
+            return '';
+        }
+
+        $dir = public_path('images/products');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        $fileName = time() . '_' . Str::random(8) . '.' . strtolower($file->getClientOriginalExtension());
+        $file->move($dir, $fileName);
+
+        return 'images/products/' . $fileName;
+    }
+
     private function storeGalleryImages(Request $request): array
     {
         if (!$request->hasFile('gallery_images')) {
@@ -369,11 +375,28 @@ class AdminController extends Controller
 
         foreach ($files as $file) {
             if ($file && $file->isValid()) {
-                $paths[] = $file->store('products/gallery', 'public');
+                $paths[] = $this->storeProductImage($file);
             }
         }
 
         return $paths;
+    }
+
+    private function deleteStoredImage(?string $path): void
+    {
+        if (!$path || str_starts_with($path, 'data:image/') || str_starts_with($path, 'http')) {
+            return;
+        }
+
+        $clean = ltrim(preg_replace('#^public/#', '', $path), '/');
+        if (str_starts_with($clean, 'images/products/') && file_exists(public_path($clean))) {
+            @unlink(public_path($clean));
+        }
+
+        $storageRel = preg_replace('#^storage/#', '', $clean);
+        if ($storageRel && Storage::disk('public')->exists($storageRel)) {
+            Storage::disk('public')->delete($storageRel);
+        }
     }
 
     private function parseSpecs(string $raw): array
