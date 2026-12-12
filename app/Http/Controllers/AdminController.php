@@ -87,7 +87,9 @@ class AdminController extends Controller
 
         $imagePath = null;
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('products', 'public');
+            $fileName = time() . '_' . Str::random(8) . '.' . $request->file('image')->getClientOriginalExtension();
+            $request->file('image')->move(public_path('images/products'), $fileName);
+            $imagePath = 'images/products/' . $fileName;
         }
 
         $galleryPaths = $this->storeGalleryImages($request);
@@ -156,10 +158,12 @@ class AdminController extends Controller
 
         $imagePath = $product->image;
         if ($request->hasFile('image')) {
-            if ($imagePath && Storage::disk('public')->exists($imagePath)) {
-                Storage::disk('public')->delete($imagePath);
+            if ($imagePath && str_starts_with($imagePath, 'images/products/') && file_exists(public_path($imagePath))) {
+                @unlink(public_path($imagePath));
             }
-            $imagePath = $request->file('image')->store('products', 'public');
+            $fileName = time() . '_' . Str::random(8) . '.' . $request->file('image')->getClientOriginalExtension();
+            $request->file('image')->move(public_path('images/products'), $fileName);
+            $imagePath = 'images/products/' . $fileName;
         }
 
         $galleryPaths = is_array($product->gallery_images) ? $product->gallery_images : [];

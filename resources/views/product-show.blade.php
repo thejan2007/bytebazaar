@@ -211,26 +211,44 @@
         $hasDiscount = !is_null($product->discount_price) && $product->discount_price < $product->price;
         $finalPrice = $hasDiscount ? $product->discount_price : $product->price;
 
-        $hasProductImage = $product->image && file_exists(public_path('storage/' . $product->image));
-        $mainImageSrc = $hasProductImage ? asset('storage/' . $product->image) : null;
+        $resolveImageUrl = function (?string $path): ?string {
+            if (!$path) {
+                return null;
+            }
+            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                return $path;
+            }
+            if (file_exists(public_path($path))) {
+                return asset($path);
+            }
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+            if (file_exists(public_path($cleanPath))) {
+                return asset($cleanPath);
+            }
+            if (file_exists(public_path('storage/' . $cleanPath))) {
+                return asset('storage/' . $cleanPath);
+            }
+            return null;
+        };
+
+        $fallbackImageSrc = asset('images/logo.png');
+        $mainImageSrc = $resolveImageUrl($product->image) ?? $fallbackImageSrc;
 
         $rawGallery = is_array($product->gallery_images ?? null) ? $product->gallery_images : [];
         $galleryThumbnails = [];
 
         foreach ($rawGallery as $gPath) {
-            if ($gPath && file_exists(public_path('storage/' . $gPath))) {
-                $url = asset('storage/' . $gPath);
-                if (!in_array($url, $galleryThumbnails, true)) {
-                    $galleryThumbnails[] = $url;
-                }
+            $gUrl = $resolveImageUrl(is_string($gPath) ? $gPath : null);
+            if ($gUrl && !in_array($gUrl, $galleryThumbnails, true)) {
+                $galleryThumbnails[] = $gUrl;
             }
         }
 
-        if ($mainImageSrc && empty($galleryThumbnails)) {
+        if (empty($galleryThumbnails)) {
             $galleryThumbnails[] = $mainImageSrc;
         }
 
-        while (count($galleryThumbnails) < 4 && $mainImageSrc) {
+        while (count($galleryThumbnails) < 4) {
             $galleryThumbnails[] = $mainImageSrc;
         }
 
