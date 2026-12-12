@@ -124,6 +124,38 @@
         $deliveredCount = $orders->where('status', 'Delivered')->count();
         $totalSpent = $orders->where('status', '!=', 'Cancelled')->sum('total_amount');
         $lookup = $lookupCode ?? '';
+
+        $resolveOrderImage = function (?string $path): ?string {
+            if (!$path) {
+                return null;
+            }
+            if (
+                str_starts_with($path, 'data:image/') ||
+                str_starts_with($path, 'http://') ||
+                str_starts_with($path, 'https://')
+            ) {
+                return $path;
+            }
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+            $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+
+            $candidates = [
+                $cleanPath,
+                'images/' . $cleanPath,
+                'images/' . $withoutProductsPrefix,
+                'images/products/' . $withoutProductsPrefix,
+                'storage/' . $cleanPath,
+                'storage/products/' . $withoutProductsPrefix,
+            ];
+
+            foreach ($candidates as $rel) {
+                if (file_exists(public_path($rel))) {
+                    return asset($rel);
+                }
+            }
+
+            return null;
+        };
     @endphp
 
     <header class="border-b bb-surface/95 backdrop-blur sticky top-0 z-30">
@@ -363,7 +395,7 @@
 
                             <div class="w-full h-2 rounded-full bg-black/50 border border-white/10 overflow-hidden">
                                 <div class="h-full bb-progress-fill rounded-full transition-all duration-500"
-                                    style="width: {{ $progressPercent }}%"></div>
+                                    data-progress="{{ $progressPercent }}"></div>
                             </div>
 
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1">
@@ -401,15 +433,14 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                             @foreach ($order->items as $item)
                                 @php
-                                    $imgPath = $item->product?->image;
-                                    $hasImg = $imgPath && file_exists(public_path('storage/' . $imgPath));
+                                    $orderImgSrc = $resolveOrderImage($item->product?->image);
                                     $brandName = $item->product?->brand ?? '';
                                     $catName = $item->product?->category?->name ?? '';
                                 @endphp
                                 <div class="rounded-xl border border-white/10 bg-black/35 hover:border-white/25 p-3.5 flex items-center gap-4 transition">
                                     <div class="w-20 h-20 rounded-xl overflow-hidden bg-black/60 border border-white/10 shrink-0 flex items-center justify-center">
-                                        @if ($hasImg)
-                                            <img src="{{ asset('storage/' . $imgPath) }}"
+                                        @if ($orderImgSrc)
+                                            <img src="{{ $orderImgSrc }}"
                                                 alt="{{ $item->product_name }}"
                                                 class="w-full h-full object-cover">
                                         @else
@@ -485,6 +516,11 @@
 
     <script>
         (function () {
+            document.querySelectorAll('[data-progress]').forEach((bar) => {
+                const pct = Math.max(0, Math.min(100, Number(bar.getAttribute('data-progress')) || 0));
+                bar.style.width = pct + '%';
+            });
+
             const storageKey = 'bytebazaar_theme';
             const buttons = document.querySelectorAll('[data-set-theme]');
             const validThemes = ['crimson', 'electric', 'emerald'];
