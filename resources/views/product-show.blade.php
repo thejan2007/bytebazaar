@@ -218,9 +218,6 @@
             if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
                 return $path;
             }
-            if (file_exists(public_path($path))) {
-                return asset($path);
-            }
             $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
             if (file_exists(public_path($cleanPath))) {
                 return asset($cleanPath);
@@ -231,8 +228,7 @@
             return null;
         };
 
-        $fallbackImageSrc = asset('images/logo.png');
-        $mainImageSrc = $resolveImageUrl($product->image) ?? $fallbackImageSrc;
+        $mainImageSrc = $resolveImageUrl($product->image);
 
         $rawGallery = is_array($product->gallery_images ?? null) ? $product->gallery_images : [];
         $galleryThumbnails = [];
@@ -244,11 +240,11 @@
             }
         }
 
-        if (empty($galleryThumbnails)) {
+        if ($mainImageSrc && empty($galleryThumbnails)) {
             $galleryThumbnails[] = $mainImageSrc;
         }
 
-        while (count($galleryThumbnails) < 4) {
+        while (count($galleryThumbnails) < 4 && $mainImageSrc) {
             $galleryThumbnails[] = $mainImageSrc;
         }
 
