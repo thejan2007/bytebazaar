@@ -302,6 +302,30 @@
     $buyerUser = session('buyer_user');
     $wishlistIds = $wishlistProductIds ?? [];
     $wishlistItemsList = $wishlistProducts ?? collect();
+
+    $resolveProductImageUrl = function (?string $path): ?string {
+        if (!$path) {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+        $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+        if (file_exists(public_path($cleanPath))) {
+            return asset($cleanPath);
+        }
+        if (file_exists(public_path('images/' . basename($cleanPath)))) {
+            return asset('images/' . basename($cleanPath));
+        }
+        if (file_exists(public_path('images/products/' . basename($cleanPath)))) {
+            return asset('images/products/' . basename($cleanPath));
+        }
+        if (file_exists(public_path('storage/' . $cleanPath))) {
+            return asset('storage/' . $cleanPath);
+        }
+        return null;
+    };
+
     $bannerSlides = [
         [
             'badge' => 'Laptops • Gaming & AI Rigs',
@@ -640,12 +664,13 @@
                     @foreach ($dealProducts as $deal)
                     @php
                     $discountPct = max(1, (int) round((($deal->price - $deal->discount_price) / $deal->price) * 100));
+                    $dealImgSrc = $resolveProductImageUrl($deal->image);
                     @endphp
                     <a href="{{ route('product.show', $deal->slug) }}"
                         class="rounded-xl border border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/55 p-3.5 flex items-center gap-3.5 transition">
                         <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/60 border border-white/10 shrink-0 flex items-center justify-center">
-                            @if ($deal->image && file_exists(public_path('storage/' . $deal->image)))
-                            <img src="{{ asset('storage/' . $deal->image) }}" alt="{{ $deal->name }}" class="w-full h-full object-cover">
+                            @if ($dealImgSrc)
+                            <img src="{{ $dealImgSrc }}" alt="{{ $deal->name }}" class="w-full h-full object-cover">
                             @else
                             <span class="text-[10px] text-slate-500">Gear</span>
                             @endif
@@ -740,6 +765,7 @@
                 $hasDiscount = !is_null($product->discount_price) && $product->discount_price < $product->price;
                 $finalPrice = $hasDiscount ? $product->discount_price : $product->price;
                 $isWishlisted = in_array((int) $product->id, $wishlistIds, true);
+                $cardImgSrc = $resolveProductImageUrl($product->image);
                 $specsText = !empty($product->specs) && is_array($product->specs)
                     ? \Illuminate\Support\Str::lower(json_encode($product->specs))
                     : '';
@@ -762,9 +788,9 @@
                     <div>
                         {{-- Product Image + Wishlist Button --}}
                         <div class="mb-4 rounded-xl overflow-hidden bg-black/45 border border-white/10 aspect-[4/3] flex items-center justify-center relative">
-                            @if ($product->image && file_exists(public_path('storage/' . $product->image)))
+                            @if ($cardImgSrc)
                             <a href="{{ route('product.show', $product->slug) }}" class="w-full h-full block">
-                                <img src="{{ asset('storage/' . $product->image) }}"
+                                <img src="{{ $cardImgSrc }}"
                                     alt="{{ $product->name }}"
                                     class="w-full h-full object-cover transition-transform duration-300 hover:scale-105">
                             </a>
