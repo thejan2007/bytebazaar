@@ -311,19 +311,24 @@
             return $path;
         }
         $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
-        if (file_exists(public_path($cleanPath))) {
-            return asset($cleanPath);
+        $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+
+        $candidates = [
+            $cleanPath,
+            'images/' . $cleanPath,
+            'images/' . $withoutProductsPrefix,
+            'images/products/' . $withoutProductsPrefix,
+            'storage/' . $cleanPath,
+            'storage/products/' . $withoutProductsPrefix,
+        ];
+
+        foreach ($candidates as $rel) {
+            if (file_exists(public_path($rel))) {
+                return asset($rel);
+            }
         }
-        if (file_exists(public_path('images/' . basename($cleanPath)))) {
-            return asset('images/' . basename($cleanPath));
-        }
-        if (file_exists(public_path('images/products/' . basename($cleanPath)))) {
-            return asset('images/products/' . basename($cleanPath));
-        }
-        if (file_exists(public_path('storage/' . $cleanPath))) {
-            return asset('storage/' . $cleanPath);
-        }
-        return null;
+
+        return asset('images/' . $cleanPath);
     };
 
     $bannerSlides = [
