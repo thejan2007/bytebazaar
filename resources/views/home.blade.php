@@ -58,6 +58,7 @@
             overflow-x: hidden;
         }
 
+        /* Sci-Fi Navbar Animated Layer */
         @keyframes navScanSweep {
             0% {
                 transform: translateX(-120%) skewX(-24deg);
@@ -206,6 +207,7 @@
             color: var(--accent-text);
         }
 
+        /* Full-Page Live Background Animations */
         @keyframes driftOrbOne {
             0%, 100% {
                 transform: translate3d(0, 0, 0) scale(1);
@@ -301,37 +303,75 @@
     $wishlistIds = $wishlistProductIds ?? [];
     $wishlistItemsList = $wishlistProducts ?? collect();
 
-    $resolveProductImageUrl = function (?string $path): ?string {
-        if (!$path) {
+    $availableImageFiles = [];
+    $imagesDir = public_path('images');
+    if (is_dir($imagesDir)) {
+        foreach (scandir($imagesDir) as $entry) {
+            if ($entry === '.' || $entry === '..' || $entry === 'logo.png') {
+                continue;
+            }
+            $full = $imagesDir . DIRECTORY_SEPARATOR . $entry;
+            if (is_file($full)) {
+                $availableImageFiles[$entry] = 'images/' . $entry;
+                $availableImageFiles[strtolower($entry)] = 'images/' . $entry;
+            }
+        }
+    }
+
+    $resolveProductImageUrl = function (?string $path, ?string $categoryName = null) use ($availableImageFiles): ?string {
+        $findInPublicImages = function (string $target) use ($availableImageFiles): ?string {
+            $base = basename($target);
+            if ($base === '') {
+                return null;
+            }
+            if (isset($availableImageFiles[$base])) {
+                return asset($availableImageFiles[$base]);
+            }
+            if (isset($availableImageFiles[strtolower($base)])) {
+                return asset($availableImageFiles[strtolower($base)]);
+            }
+            $stem = pathinfo($base, PATHINFO_FILENAME);
+            foreach (['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP'] as $ext) {
+                $candidate = $stem . '.' . $ext;
+                if (isset($availableImageFiles[$candidate])) {
+                    return asset($availableImageFiles[$candidate]);
+                }
+            }
             return null;
-        }
-        $trimmed = trim($path);
-        if ($trimmed === '') {
-            return null;
-        }
-        if (
-            str_starts_with($trimmed, 'data:image/') ||
-            str_starts_with($trimmed, 'http://') ||
-            str_starts_with($trimmed, 'https://')
-        ) {
-            return $trimmed;
+        };
+
+        if ($path) {
+            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                return $path;
+            }
+            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+            if (file_exists(public_path($cleanPath))) {
+                return asset($cleanPath);
+            }
+            if (file_exists(public_path('storage/' . $cleanPath))) {
+                return asset('storage/' . $cleanPath);
+            }
+            $matched = $findInPublicImages($cleanPath);
+            if ($matched) {
+                return $matched;
+            }
         }
 
-        $cleanPath = ltrim(preg_replace('#^public/#', '', $trimmed), '/');
-        $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+        $catLower = strtolower((string) $categoryName);
+        if (str_contains($catLower, 'laptop')) {
+            return $findInPublicImages('laptop.jpg');
+        }
+        if (str_contains($catLower, 'audio') || str_contains($catLower, 'earbud')) {
+            return $findInPublicImages('earbuds.jpg');
+        }
+        if (str_contains($catLower, 'ram') || str_contains($catLower, 'memory') || str_contains($catLower, 'part')) {
+            return $findInPublicImages('ram.jpg');
+        }
 
-        $candidates = [
-            $cleanPath,
-            'images/' . $cleanPath,
-            'images/' . $withoutProductsPrefix,
-            'images/products/' . $withoutProductsPrefix,
-            'storage/' . $cleanPath,
-            'storage/products/' . $withoutProductsPrefix,
-        ];
-
-        foreach ($candidates as $rel) {
-            if (file_exists(public_path($rel))) {
-                return asset($rel);
+        foreach (['laptop.jpg', 'ram.jpg', 'earbuds.jpg'] as $fallbackName) {
+            $fb = $findInPublicImages($fallbackName);
+            if ($fb) {
+                return $fb;
             }
         }
 
@@ -477,6 +517,7 @@
     </header>
 
     <main class="flex-1 relative z-10">
+        {{-- Live Toast / Flash Banner --}}
         <div id="live-toast-banner" class="hidden max-w-7xl mx-auto px-4 pt-5">
             <div id="live-toast-box" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-3 text-sm text-emerald-200 flex items-center justify-between gap-4">
                 <span id="live-toast-text"></span>
@@ -505,8 +546,10 @@
         </div>
         @endif
 
+        {{-- Auto-Rotating Image Hero Banner + Live Search Form --}}
         <section class="max-w-7xl mx-auto px-4 pt-8 pb-6">
             <div id="hero-carousel" class="rounded-2xl border bb-surface p-7 sm:p-9 md:p-12 relative overflow-hidden min-h-[380px] flex flex-col justify-between">
+                {{-- Background Banner Images per Slide --}}
                 @foreach ($bannerSlides as $idx => $slide)
                 <div class="hero-bg-layer absolute inset-0 z-0 transition-opacity duration-700 {{ $idx === 0 ? 'opacity-100' : 'opacity-0 pointer-events-none' }}" data-bg-slide="{{ $idx }}">
                     <img src="{{ $slide['image'] }}"
@@ -516,6 +559,7 @@
                 </div>
                 @endforeach
 
+                {{-- Foreground Slide Text --}}
                 <div class="relative z-10">
                     @foreach ($bannerSlides as $idx => $slide)
                     <div class="hero-slide {{ $idx === 0 ? 'hero-slide-active' : 'hidden' }}" data-slide="{{ $idx }}">
@@ -537,6 +581,7 @@
                     </div>
                     @endforeach
 
+                    {{-- Live Search Bar --}}
                     <form id="search-filter-form" action="{{ route('home') }}" method="GET" class="mt-6 flex flex-col sm:flex-row gap-3 max-w-2xl">
                         @if (!empty($selectedCategory))
                         <input type="hidden" name="category" value="{{ $selectedCategory }}">
@@ -566,6 +611,7 @@
                     </form>
                 </div>
 
+                {{-- Bottom Banner Controls + Highlights --}}
                 <div class="relative z-10 mt-8">
                     <div class="flex items-center justify-between gap-4 mb-5">
                         <div class="flex items-center gap-2">
@@ -605,6 +651,7 @@
             </div>
         </section>
 
+        {{-- Categories Filter Strip --}}
         <section class="max-w-7xl mx-auto px-4 py-3">
             <h2 class="text-xs font-extrabold uppercase tracking-widest text-slate-400 mb-3">Shop by Category</h2>
             <div class="flex flex-wrap gap-2.5">
@@ -627,6 +674,7 @@
             </div>
         </section>
 
+        {{-- Shop by Top Brands Strip --}}
         @if ($brands->isNotEmpty())
         <section class="max-w-7xl mx-auto px-4 pt-3 pb-2">
             <div class="rounded-2xl border bb-surface px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -647,6 +695,7 @@
         </section>
         @endif
 
+        {{-- Hot Deals & Special Offers Strip --}}
         @if ($dealProducts->isNotEmpty())
         <section class="max-w-7xl mx-auto px-4 pt-5 pb-2">
             <div class="rounded-2xl border bb-surface p-5 md:p-6">
@@ -667,7 +716,7 @@
                     @foreach ($dealProducts as $deal)
                     @php
                     $discountPct = max(1, (int) round((($deal->price - $deal->discount_price) / $deal->price) * 100));
-                    $dealImgSrc = $resolveProductImageUrl($deal->image);
+                    $dealImgSrc = $resolveProductImageUrl($deal->image, $deal->category?->name);
                     @endphp
                     <a href="{{ route('product.show', $deal->slug) }}"
                         class="rounded-xl border border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/55 p-3.5 flex items-center gap-3.5 transition">
@@ -675,7 +724,7 @@
                             @if ($dealImgSrc)
                             <img src="{{ $dealImgSrc }}" alt="{{ $deal->name }}" class="w-full h-full object-cover">
                             @else
-                            <span class="text-[10px] text-slate-500">No Img</span>
+                            <span class="text-[10px] text-slate-500">Gear</span>
                             @endif
                         </div>
                         <div class="min-w-0 flex-1">
@@ -700,6 +749,7 @@
         </section>
         @endif
 
+        {{-- Products Grid + Smart Filters, Sort & Stock Controls --}}
         <section class="max-w-7xl mx-auto px-4 py-8">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
@@ -734,6 +784,7 @@
                 </div>
             </div>
 
+            {{-- Smart Price Range Filter Bar --}}
             <div class="rounded-2xl border bb-surface px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <span class="font-extrabold uppercase tracking-wider text-slate-400">Price Filter (LKR):</span>
@@ -766,7 +817,7 @@
                 $hasDiscount = !is_null($product->discount_price) && $product->discount_price < $product->price;
                 $finalPrice = $hasDiscount ? $product->discount_price : $product->price;
                 $isWishlisted = in_array((int) $product->id, $wishlistIds, true);
-                $cardImgSrc = $resolveProductImageUrl($product->image);
+                $cardImgSrc = $resolveProductImageUrl($product->image, $product->category?->name);
                 $specsText = !empty($product->specs) && is_array($product->specs)
                     ? \Illuminate\Support\Str::lower(json_encode($product->specs))
                     : '';
@@ -787,6 +838,7 @@
                     data-name="{{ \Illuminate\Support\Str::lower($product->name) }}"
                     data-search="{{ $searchBlob }}">
                     <div>
+                        {{-- Product Image + Wishlist Button --}}
                         <div class="mb-4 rounded-xl overflow-hidden bg-black/45 border border-white/10 aspect-[4/3] flex items-center justify-center relative">
                             @if ($cardImgSrc)
                             <a href="{{ route('product.show', $product->slug) }}" class="w-full h-full block">
@@ -913,6 +965,7 @@
             @endif
         </section>
 
+        {{-- Why Buy From ByteBazaar (Trust & Warranty Strip) --}}
         <section class="max-w-7xl mx-auto px-4 py-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="rounded-2xl border bb-card p-5">
@@ -946,6 +999,7 @@
             </div>
         </section>
 
+        {{-- Verified Buyer Reviews Section --}}
         <section class="max-w-7xl mx-auto px-4 py-8">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
                 <div>
@@ -982,6 +1036,7 @@
         </section>
     </main>
 
+    {{-- Saved Wishlist Modal --}}
     <div id="wishlist-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm px-4">
         <div class="w-full max-w-lg rounded-2xl border bb-card p-6 relative shadow-2xl max-h-[85vh] flex flex-col">
             <div class="flex items-center justify-between pb-3 border-b border-white/10">
@@ -1054,6 +1109,7 @@
         </div>
     </div>
 
+    {{-- Buyer Sign In & Register Modal --}}
     <div id="signin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm px-4">
         <div class="w-full max-w-md rounded-2xl border bb-card p-6 md:p-7 relative shadow-2xl">
             <div class="flex items-center justify-between mb-4">
@@ -1067,6 +1123,7 @@
                 </button>
             </div>
 
+            {{-- Social Sign-In Buttons --}}
             <div class="space-y-2.5">
                 <a href="{{ route('buyer.google.redirect') }}"
                     class="w-full rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-white flex items-center justify-center gap-2.5 transition">
@@ -1095,6 +1152,7 @@
                 <div class="flex-1 h-px bg-white/10"></div>
             </div>
 
+            {{-- Auth Mode Tabs: Sign In / Create Account --}}
             <div class="grid grid-cols-2 gap-2 mb-4">
                 <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')"
                     class="py-2 rounded-xl text-xs font-bold bb-btn-primary cursor-pointer transition">
@@ -1106,6 +1164,7 @@
                 </button>
             </div>
 
+            {{-- Sign In Form --}}
             <form id="auth-form-login" method="POST" action="{{ route('buyer.login') }}" class="space-y-3">
                 @csrf
                 <input type="hidden" name="provider" value="email">
@@ -1124,6 +1183,7 @@
                 </button>
             </form>
 
+            {{-- Register Form --}}
             <form id="auth-form-register" method="POST" action="{{ route('buyer.register') }}" class="space-y-3 hidden">
                 @csrf
                 <div>
@@ -1153,6 +1213,7 @@
         </div>
     </div>
 
+    {{-- Floating WhatsApp Support Button --}}
     <a href="https://wa.me/94750280510?text={{ urlencode('Hi ByteBazaar, I need help choosing tech gear.') }}"
         target="_blank" rel="noopener"
         aria-label="Chat with Tech Advisor on WhatsApp"
@@ -1163,6 +1224,7 @@
         <span>Ask Tech Advisor</span>
     </a>
 
+    {{-- Professional Footer with Social Icons --}}
     <footer class="border-t bb-surface/95 backdrop-blur mt-12 relative z-10">
         <div class="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 md:grid-cols-4 gap-8 text-sm">
             <div class="md:col-span-2">
@@ -1187,6 +1249,7 @@
             <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Connect With Us</h3>
                 <div class="flex items-center gap-2.5">
+                    {{-- WhatsApp --}}
                     <a href="https://wa.me/94750280510" target="_blank" rel="noopener" aria-label="WhatsApp"
                         class="w-9 h-9 rounded-xl border border-white/15 bg-black/35 hover:border-white/40 flex items-center justify-center text-slate-200 transition">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -1194,6 +1257,7 @@
                         </svg>
                     </a>
 
+                    {{-- Instagram --}}
                     <a href="https://instagram.com" target="_blank" rel="noopener" aria-label="Instagram"
                         class="w-9 h-9 rounded-xl border border-white/15 bg-black/35 hover:border-white/40 flex items-center justify-center text-slate-200 transition">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -1201,6 +1265,7 @@
                         </svg>
                     </a>
 
+                    {{-- Facebook --}}
                     <a href="https://facebook.com" target="_blank" rel="noopener" aria-label="Facebook"
                         class="w-9 h-9 rounded-xl border border-white/15 bg-black/35 hover:border-white/40 flex items-center justify-center text-slate-200 transition">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -1208,6 +1273,7 @@
                         </svg>
                     </a>
 
+                    {{-- Email --}}
                     <a href="mailto:support@bytebazaar.lk" aria-label="Email"
                         class="w-9 h-9 rounded-xl border border-white/15 bg-black/35 hover:border-white/40 flex items-center justify-center text-slate-200 transition">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -1234,6 +1300,7 @@
             const validThemes = ['crimson', 'electric', 'emerald'];
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
+            // Sci-Fi Navbar Particle & Data Pulse Canvas
             const navCanvas = document.getElementById('scifi-nav-canvas');
             const navCtx = navCanvas ? navCanvas.getContext('2d') : null;
             let navParticles = [];
@@ -1314,6 +1381,7 @@
             initNavParticles();
             renderNavCanvas();
 
+            // Auto-rotating Image Hero Banner
             const carousel = document.getElementById('hero-carousel');
             const slides = document.querySelectorAll('.hero-slide');
             const bgLayers = document.querySelectorAll('.hero-bg-layer');
@@ -1393,6 +1461,7 @@
             showSlide(0);
             startAutoSlide();
 
+            // Live Search, Brand Filter, Price Range, Offers Only, In-Stock Toggle & Sorting
             const grid = document.getElementById('products-grid');
             const searchForm = document.getElementById('search-filter-form');
             const liveSearchInput = document.getElementById('live-search-input');
@@ -1535,6 +1604,7 @@
             if (resetFiltersBtn) resetFiltersBtn.addEventListener('click', resetAllFilters);
             if (quickResetAllBtn) quickResetAllBtn.addEventListener('click', resetAllFilters);
 
+            // Toast Helper
             const toastBanner = document.getElementById('live-toast-banner');
             const toastText = document.getElementById('live-toast-text');
             const closeToastBtn = document.getElementById('close-live-toast');
@@ -1549,6 +1619,7 @@
                 closeToastBtn.addEventListener('click', () => toastBanner.classList.add('hidden'));
             }
 
+            // Sign In & Register Modal
             const modal = document.getElementById('signin-modal');
             const openBtn = document.getElementById('open-signin-btn');
             const closeBtn = document.getElementById('close-signin-btn');
@@ -1559,6 +1630,7 @@
                 modal.classList.toggle('flex', isOpen);
             }
 
+            // Wishlist Modal + AJAX Toggle
             const wishlistModal = document.getElementById('wishlist-modal');
             const openWishlistBtn = document.getElementById('open-wishlist-btn');
             const closeWishlistBtn = document.getElementById('close-wishlist-btn');
