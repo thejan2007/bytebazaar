@@ -253,37 +253,12 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 <div class="lg:col-span-8 space-y-4">
                     @foreach ($items as $entry)
-                        @php
-                            $product = $entry['product'];
-                            $rawImage = $product->image;
-
-                            if (empty($rawImage) && !empty($product->gallery_images)) {
-                                $gallery = is_array($product->gallery_images)
-                                    ? $product->gallery_images
-                                    : json_decode($product->gallery_images, true);
-                                if (is_array($gallery) && !empty($gallery)) {
-                                    $first = $gallery[0];
-                                    $rawImage = is_array($first) ? ($first['url'] ?? $first['path'] ?? null) : $first;
-                                }
-                            }
-
-                            $imgSrc = null;
-                            if (is_string($rawImage) && $rawImage !== '') {
-                                if (str_starts_with($rawImage, 'data:image/') || preg_match('#^https?://#i', $rawImage)) {
-                                    $imgSrc = $rawImage;
-                                } else {
-                                    $cleanPath = ltrim(preg_replace('#^(storage/|public/)#', '', $rawImage), '/');
-                                    if (file_exists(public_path('storage/' . $cleanPath))) {
-                                        $imgSrc = asset('storage/' . $cleanPath);
-                                    }
-                                }
-                            }
-                        @endphp
+                        @php $product = $entry['product']; @endphp
                         <div class="rounded-2xl border bb-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="flex items-center gap-4">
                                 <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/50 border border-white/10 shrink-0 flex items-center justify-center">
-                                    @if ($imgSrc)
-                                        <img src="{{ $imgSrc }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
+                                    @if ($product->image && file_exists(public_path('storage/' . $product->image)))
+                                        <img src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
                                     @else
                                         <span class="text-[10px] text-slate-500">No Img</span>
                                     @endif
