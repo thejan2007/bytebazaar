@@ -207,27 +207,49 @@
 <body class="min-h-screen antialiased">
 
     @php
-        $resolveAdminImage = function (?string $path): ?string {
-            if (!$path) {
+        $resolveAdminImage = function ($productOrPath): ?string {
+            $path = null;
+            $gallery = null;
+
+            if (is_object($productOrPath)) {
+                $path = $productOrPath->image ?? null;
+                $gallery = $productOrPath->gallery_images ?? null;
+            } elseif (is_array($productOrPath)) {
+                $path = $productOrPath['image'] ?? null;
+                $gallery = $productOrPath['gallery_images'] ?? null;
+            } else {
+                $path = $productOrPath;
+            }
+
+            if (empty($path) && !empty($gallery)) {
+                $decoded = is_array($gallery) ? $gallery : json_decode($gallery, true);
+                if (is_array($decoded) && !empty($decoded)) {
+                    $first = $decoded[0];
+                    $path = is_array($first) ? ($first['url'] ?? $first['path'] ?? null) : $first;
+                }
+            }
+
+            if (!is_string($path) || $path === '') {
                 return null;
             }
+
             if (
                 str_starts_with($path, 'data:image/') ||
-                str_starts_with($path, 'http://') ||
-                str_starts_with($path, 'https://')
+                preg_match('#^https?://#i', $path)
             ) {
                 return $path;
             }
-            $cleanPath = ltrim(preg_replace('#^public/#', '', $path), '/');
+
+            $cleanPath = ltrim(preg_replace('#^(storage/|public/)#', '', $path), '/');
             $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
 
             $candidates = [
+                'storage/' . $cleanPath,
+                'storage/products/' . $withoutProductsPrefix,
                 $cleanPath,
                 'images/' . $cleanPath,
                 'images/' . $withoutProductsPrefix,
                 'images/products/' . $withoutProductsPrefix,
-                'storage/' . $cleanPath,
-                'storage/products/' . $withoutProductsPrefix,
             ];
 
             foreach ($candidates as $rel) {
@@ -546,7 +568,7 @@
                 <div class="space-y-4">
                     @forelse ($products as $product)
                         @php
-                            $adminImgSrc = $resolveAdminImage($product->image);
+                            $adminImgSrc = $resolveAdminImage($product);
                         @endphp
                         <div class="rounded-2xl bb-card bb-frame p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="flex items-center gap-4">
@@ -634,5 +656,3 @@
     </script>
 </body>
 </html>
-
-
