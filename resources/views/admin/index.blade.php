@@ -357,7 +357,6 @@
         @endif
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {{-- Left Column: Add New Product + Manage Categories + Manage Promo Codes --}}
             <div class="lg:col-span-5 space-y-6">
                 <div class="rounded-2xl bb-card bb-frame panel-live-rim p-6">
                     <h1 class="text-xl font-extrabold text-white mb-1">Add New Product</h1>
@@ -462,7 +461,6 @@
                     </form>
                 </div>
 
-                {{-- Manage Categories Card --}}
                 <div class="rounded-2xl bb-card bb-frame p-6">
                     <h2 class="text-base font-extrabold text-white mb-1">Manage Categories</h2>
                     <p class="text-xs text-slate-400 mb-4">Add new categories or remove unused ones.</p>
@@ -492,7 +490,6 @@
                     </div>
                 </div>
 
-                {{-- Manage Promo Codes Card --}}
                 <div class="rounded-2xl bb-card bb-frame p-6">
                     <h2 class="text-base font-extrabold text-white mb-1">Manage Promo Codes</h2>
                     <p class="text-xs text-slate-400 mb-4">Create percentage or fixed LKR discount codes for checkout.</p>
@@ -561,7 +558,6 @@
                 </div>
             </div>
 
-            {{-- Right Column: Existing Products --}}
             <div class="lg:col-span-7">
                 <h2 class="text-xl font-extrabold text-white mb-4">Products ({{ $products->count() }})</h2>
 
