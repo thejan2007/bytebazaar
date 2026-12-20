@@ -153,6 +153,56 @@
         $isDirectMode = !empty($isDirect);
         $activeDiscount = (float) ($discountAmount ?? 0);
         $activeFinalTotal = (float) ($finalTotal ?? max(0, (float) $subtotal - $activeDiscount));
+
+        $resolveCartImage = function ($product, array $entry = []): ?string {
+            $rawImage = is_object($product)
+                ? ($product->image ?? null)
+                : (is_array($product) ? ($product['image'] ?? null) : null);
+
+            if (empty($rawImage) && !empty($entry['image'])) {
+                $rawImage = $entry['image'];
+            }
+
+            $gallery = is_object($product)
+                ? ($product->gallery_images ?? null)
+                : (is_array($product) ? ($product['gallery_images'] ?? null) : null);
+
+            if (empty($rawImage) && !empty($gallery)) {
+                $decoded = is_array($gallery) ? $gallery : json_decode($gallery, true);
+                if (is_array($decoded) && !empty($decoded)) {
+                    $first = $decoded[0];
+                    $rawImage = is_array($first) ? ($first['url'] ?? $first['path'] ?? null) : $first;
+                }
+            }
+
+            if (!is_string($rawImage) || $rawImage === '') {
+                return null;
+            }
+
+            if (str_starts_with($rawImage, 'data:image/') || preg_match('#^https?://#i', $rawImage)) {
+                return $rawImage;
+            }
+
+            $cleanPath = ltrim(preg_replace('#^(storage/|public/)#', '', $rawImage), '/');
+            $withoutProductsPrefix = preg_replace('#^products/#', '', $cleanPath);
+
+            $candidates = [
+                'storage/' . $cleanPath,
+                'storage/products/' . $withoutProductsPrefix,
+                $cleanPath,
+                'images/' . $cleanPath,
+                'images/' . $withoutProductsPrefix,
+                'images/products/' . $withoutProductsPrefix,
+            ];
+
+            foreach ($candidates as $rel) {
+                if (file_exists(public_path($rel))) {
+                    return asset($rel);
+                }
+            }
+
+            return null;
+        };
     @endphp
 
     {{-- Full-Page Live Animated Background Layer --}}
@@ -254,62 +304,52 @@
                 <div class="lg:col-span-8 space-y-4">
                     @foreach ($items as $entry)
                         @php
-                            $product = $entry['product'];
-                            $rawImage = $product->image;
-
-                            if (empty($rawImage) && !empty($product->gallery_images)) {
-                                $gallery = is_array($product->gallery_images)
-                                    ? $product->gallery_images
-                                    : json_decode($product->gallery_images, true);
-                                if (is_array($gallery) && !empty($gallery)) {
-                                    $first = $gallery[0];
-                                    $rawImage = is_array($first) ? ($first['url'] ?? $first['path'] ?? null) : $first;
-                                }
-                            }
-
-                            $imgSrc = null;
-                            if (is_string($rawImage) && $rawImage !== '') {
-                                if (str_starts_with($rawImage, 'data:image/') || preg_match('#^https?://#i', $rawImage)) {
-                                    $imgSrc = $rawImage;
-                                } else {
-                                    $cleanPath = ltrim(preg_replace('#^(storage/|public/)#', '', $rawImage), '/');
-                                    if (file_exists(public_path('storage/' . $cleanPath))) {
-                                        $imgSrc = asset('storage/' . $cleanPath);
-                                    }
-                                }
-                            }
+                            $entryArr = is_array($entry) ? $entry : [];
+                            $product = $entryArr['product'] ?? $entry;
+                            $productId = is_object($product) ? $product->id : ($product['id'] ?? $entryArr['id'] ?? null);
+                            $productSlug = is_object($product) ? $product->slug : ($product['slug'] ?? $entryArr['slug'] ?? null);
+                            $productName = is_object($product) ? $product->name : ($product['name'] ?? $entryArr['name'] ?? 'Product');
+                            $productStock = is_object($product) ? $product->stock : ($product['stock'] ?? $entryArr['stock'] ?? 0);
+                            $categoryName = is_object($product)
+                                ? ($product->category?->name ?? 'Tech')
+                                : ($product['category_name'] ?? 'Tech');
+                            $imgSrc = $resolveCartImage($product, $entryArr);
                         @endphp
                         <div class="rounded-2xl border bb-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="flex items-center gap-4">
                                 <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/50 border border-white/10 shrink-0 flex items-center justify-center">
                                     @if ($imgSrc)
-                                        <img src="{{ $imgSrc }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
+                                        <img src="{{ $imgSrc }}" alt="{{ $productName }}" class="w-full h-full object-cover">
                                     @else
                                         <span class="text-[10px] text-slate-500">No Img</span>
                                     @endif
                                 </div>
 
                                 <div>
-                                    <a href="{{ route('product.show', $product->slug) }}" class="text-lg font-bold text-white hover:underline">
-                                        {{ $product->name }}
-                                    </a>
+                                    @if ($productSlug)
+                                        <a href="{{ route('product.show', $productSlug) }}" class="text-lg font-bold text-white hover:underline">
+                                            {{ $productName }}
+                                        </a>
+                                    @else
+                                        <span class="text-lg font-bold text-white">{{ $productName }}</span>
+                                    @endif
                                     <p class="text-xs text-slate-400 mt-0.5">
-                                        {{ $product->category?->name ?? 'Tech' }} &bull; Unit: LKR {{ number_format($entry['unit_price'], 2) }} &bull; Stock: {{ $product->stock }}
+                                        {{ $categoryName }} &bull; Unit: LKR {{ number_format($entryArr['unit_price'] ?? 0, 2) }} &bull; Stock: {{ $productStock }}
                                     </p>
                                 </div>
                             </div>
 
                             <div class="flex flex-wrap items-center gap-3">
-                                @if (!$isDirectMode)
-                                    <form method="POST" action="{{ route('cart.update', $product->id) }}" class="flex items-center gap-2">
+                                @if (!$isDirectMode && $productId)
+                                    <form method="POST" action="{{ route('cart.update', $productId) }}" class="flex items-center gap-2">
                                         @csrf
                                         @method('PATCH')
                                         <input
                                             type="number"
                                             name="quantity"
-                                            value="{{ $entry['quantity'] }}"
+                                            value="{{ $entryArr['quantity'] ?? 1 }}"
                                             min="1"
-                                            max="{{ $product->stock }}"
+                                            max="{{ $productStock }}"
                                             class="w-16 rounded-lg bg-black/40 border border-white/15 px-2.5 py-1.5 text-sm text-white"
                                         >
                                         <button type="submit" class="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-white/35 cursor-pointer transition">
@@ -317,7 +357,7 @@
                                         </button>
                                     </form>
 
-                                    <form method="POST" action="{{ route('cart.remove', $product->id) }}">
+                                    <form method="POST" action="{{ route('cart.remove', $productId) }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="rounded-lg bg-rose-500/15 text-rose-300 px-3 py-1.5 text-xs font-semibold hover:bg-rose-500/25 cursor-pointer transition">
@@ -326,12 +366,12 @@
                                     </form>
                                 @else
                                     <span class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 text-slate-200">
-                                        Qty: {{ $entry['quantity'] }}
+                                        Qty: {{ $entryArr['quantity'] ?? 1 }}
                                     </span>
                                 @endif
 
                                 <div class="text-right min-w-[120px] font-extrabold bb-accent-text text-sm">
-                                    LKR {{ number_format($entry['line_total'], 2) }}
+                                    LKR {{ number_format($entryArr['line_total'] ?? 0, 2) }}
                                 </div>
                             </div>
                         </div>
